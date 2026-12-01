@@ -224,58 +224,110 @@ const hookTripScheduleFilters = () => {
     });
 };
 
-const hookTrainsCatalog = async () => {
+const hookTrainsCatalog = () => {
     const listEl = document.getElementById('trains-list');
     const templateEl = document.getElementById('train-card-template');
-    if (!listEl || !templateEl) {
+    const loadingEl = document.getElementById('trains-loading');
+    const errorEl = document.getElementById('trains-error');
+    const emptyEl = document.getElementById('trains-empty');
+    const previousButton = document.getElementById('trains-previous');
+    const nextButton = document.getElementById('trains-next');
+    const pageInfoEl = document.getElementById('trains-page-info');
+    if (
+        !listEl ||
+        !templateEl ||
+        !loadingEl ||
+        !errorEl ||
+        !emptyEl ||
+        !previousButton ||
+        !nextButton ||
+        !pageInfoEl
+    ) {
         return;
     }
 
-    const loadingEl = document.getElementById('trains-loading');
-    const errorEl = document.getElementById('trains-error');
-    try {
-        const response = await fetch('/api/trains');
-        if (!response.ok) {
-            throw new Error(`Failed to load trains (${response.status})`);
-        }
+    const pageSize = 10;
+    let currentPage = 1;
+    let pagination = null;
+    let requestInProgress = false;
 
-        const payload = await response.json();
-        const trains = payload.trains || [];
-        const fragment = document.createDocumentFragment();
+    const loadPage = async (page) => {
+        requestInProgress = true;
+        loadingEl.hidden = false;
+        loadingEl.textContent = `Loading page ${page}...`;
+        errorEl.hidden = true;
+        emptyEl.hidden = true;
+        listEl.replaceChildren();
+        previousButton.disabled = true;
+        nextButton.disabled = true;
+        pageInfoEl.textContent = `Loading page ${page}...`;
 
-        trains.forEach((train) => {
-            const card = templateEl.content.cloneNode(true);
-            const imageEl = card.querySelector('[data-field="image"]');
+        try {
+            const response = await fetch(`/api/trains?page=${page}&limit=${pageSize}`);
+            if (!response.ok) {
+                throw new Error(`Failed to load trains (${response.status})`);
+            }
 
-            imageEl.src = train.imageUrl;
-            imageEl.alt = train.imageAlt || `${train.name} train`;
+            const payload = await response.json();
+            if (!Array.isArray(payload.data) || !payload.pagination) {
+                throw new Error('Invalid trains response');
+            }
 
-            card.querySelector('[data-field="name"]').textContent = train.name;
-            card.querySelector('[data-field="operator"]').textContent = train.operator;
-            card.querySelector('[data-field="type"]').textContent = train.type;
-            card.querySelector('[data-field="speed"]').textContent = `${train.maxSpeedKmh} km/h`;
-            card.querySelector('[data-field="seats"]').textContent = `${train.capacity} seats`;
-            card.querySelector('[data-field="power"]').textContent = train.powerSource;
-            card.querySelector('[data-field="description"]').textContent = train.description;
-            card.querySelector('[data-field="best-for"]').textContent = train.bestFor;
+            const fragment = document.createDocumentFragment();
+            payload.data.forEach((train) => {
+                const card = templateEl.content.cloneNode(true);
+                const imageEl = card.querySelector('[data-field="image"]');
 
-            fragment.appendChild(card);
-        });
+                imageEl.src = train.imageUrl;
+                imageEl.alt = train.imageAlt || `${train.name} train`;
 
-        listEl.replaceChildren(fragment);
-        if (loadingEl) {
-            loadingEl.hidden = true;
-        }
-    } catch (error) {
-        console.error('Error loading trains:', error);
-        if (loadingEl) {
-            loadingEl.hidden = true;
-        }
-        if (errorEl) {
+                card.querySelector('[data-field="name"]').textContent = train.name;
+                card.querySelector('[data-field="operator"]').textContent = train.operator;
+                card.querySelector('[data-field="type"]').textContent = train.type;
+                card.querySelector('[data-field="speed"]').textContent = `${train.maxSpeedKmh} km/h`;
+                card.querySelector('[data-field="seats"]').textContent = `${train.capacity} seats`;
+                card.querySelector('[data-field="power"]').textContent = train.powerSource;
+                card.querySelector('[data-field="description"]').textContent = train.description;
+                card.querySelector('[data-field="best-for"]').textContent = train.bestFor;
+
+                fragment.appendChild(card);
+            });
+
+            listEl.replaceChildren(fragment);
+            currentPage = page;
+            pagination = payload.pagination;
+            emptyEl.hidden = payload.data.length > 0;
+        } catch (error) {
+            console.error('Error loading trains:', error);
             errorEl.hidden = false;
             errorEl.textContent = 'Unable to load trains right now. Please try again in a moment.';
+        } finally {
+            requestInProgress = false;
+            loadingEl.hidden = true;
+            previousButton.disabled = !pagination || !pagination.hasPreviousPage;
+            nextButton.disabled = !pagination || !pagination.hasNextPage;
+            if (!pagination) {
+                pageInfoEl.textContent = 'Unable to load trains.';
+            } else if (pagination.totalPages === 0) {
+                pageInfoEl.textContent = 'No pages';
+            } else {
+                pageInfoEl.textContent = `Page ${pagination.page} of ${pagination.totalPages}`;
+            }
         }
-    }
+    };
+
+    previousButton.addEventListener('click', () => {
+        if (!requestInProgress && currentPage > 1) {
+            loadPage(currentPage - 1);
+        }
+    });
+    nextButton.addEventListener('click', () => {
+        if (!requestInProgress && pagination && pagination.hasNextPage) {
+            loadPage(currentPage + 1);
+        }
+    });
+
+    loadPage(currentPage);
 };
 
 const hookDashboardBookings = async () => {

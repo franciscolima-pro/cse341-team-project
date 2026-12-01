@@ -29,6 +29,20 @@
         color: #8f1f1f;
     }
 
+    .trains-pagination {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--space-md);
+        margin-top: var(--space-xl);
+
+        span {
+            color: var(--clr-text-secondary);
+            min-width: 8ch;
+            text-align: center;
+        }
+    }
+
     .trains-grid {
         display: grid;
         grid-template-columns: 1fr;

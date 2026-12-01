@@ -2,7 +2,7 @@
 import { Router } from 'express';
 import { getAllTrips, getTripById } from '../controllers/trips.js';
 import { getAllBookingsController } from '../controllers/bookings.js';
-import { trainsApi } from './trains.js';
+import { getAllTrains as getAllTrainsController } from '../controllers/trains.js';
 import schedulesRouter from './schedules.js';
 
 const router = Router();
@@ -73,6 +73,60 @@ const router = Router();
  *         createdAt:
  *           type: string
  *           format: date-time
+ *     Train:
+ *       type: object
+ *       properties:
+ *         id:
+ *           type: string
+ *         name:
+ *           type: string
+ *         operator:
+ *           type: string
+ *         imageUrl:
+ *           type: string
+ *         imageAlt:
+ *           type: string
+ *         type:
+ *           type: string
+ *         maxSpeedKmh:
+ *           type: number
+ *         capacity:
+ *           type: number
+ *         powerSource:
+ *           type: string
+ *         bestFor:
+ *           type: string
+ *         description:
+ *           type: string
+ *     TrainListResponse:
+ *       type: object
+ *       properties:
+ *         data:
+ *           type: array
+ *           items:
+ *             $ref: '#/components/schemas/Train'
+ *         query:
+ *           type: object
+ *           properties:
+ *             page:
+ *               type: integer
+ *             limit:
+ *               type: integer
+ *         pagination:
+ *           type: object
+ *           properties:
+ *             page:
+ *               type: integer
+ *             limit:
+ *               type: integer
+ *             totalItems:
+ *               type: integer
+ *             totalPages:
+ *               type: integer
+ *             hasNextPage:
+ *               type: boolean
+ *             hasPreviousPage:
+ *               type: boolean
  *     ApiError:
  *       type: object
  *       properties:
@@ -164,7 +218,48 @@ router.get('/trips/:id', getTripById);
  */
 router.get('/bookings', getAllBookingsController);
 
-router.get('/trains', trainsApi);
+/**
+ * @swagger
+ * /api/trains:
+ *   get:
+ *     summary: Get a page of trains
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         required: false
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         required: false
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 50
+ *           default: 10
+ *     responses:
+ *       200:
+ *         description: A page of trains and pagination metadata
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/TrainListResponse'
+ *       400:
+ *         description: Invalid page or limit query parameter
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ApiError'
+ *       500:
+ *         description: Failed to fetch trains
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ApiError'
+ */
+router.get('/trains', getAllTrainsController);
 
 router.use('/trips', schedulesRouter);
 
