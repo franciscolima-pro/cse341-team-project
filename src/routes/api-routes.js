@@ -112,6 +112,20 @@ const router = Router();
  *               type: integer
  *             limit:
  *               type: integer
+ *             search:
+ *               type: string
+ *             type:
+ *               type: string
+ *             operator:
+ *               type: string
+ *             powerSource:
+ *               type: string
+ *             sort:
+ *               type: string
+ *               enum: [id, name, operator, type, maxSpeedKmh, capacity, powerSource]
+ *             order:
+ *               type: string
+ *               enum: [asc, desc]
  *         pagination:
  *           type: object
  *           properties:
@@ -222,7 +236,7 @@ router.get('/bookings', getAllBookingsController);
  * @swagger
  * /api/trains:
  *   get:
- *     summary: Get a page of trains
+ *     summary: Search, filter, sort, and paginate trains
  *     parameters:
  *       - in: query
  *         name: page
@@ -239,6 +253,45 @@ router.get('/bookings', getAllBookingsController);
  *           minimum: 1
  *           maximum: 50
  *           default: 10
+ *       - in: query
+ *         name: search
+ *         required: false
+ *         schema:
+ *           type: string
+ *           maxLength: 100
+ *         description: Case-insensitive search across train text fields.
+ *       - in: query
+ *         name: type
+ *         required: false
+ *         schema:
+ *           type: string
+ *         description: Exact match for the train type field.
+ *       - in: query
+ *         name: operator
+ *         required: false
+ *         schema:
+ *           type: string
+ *         description: Exact match for the train operator field.
+ *       - in: query
+ *         name: powerSource
+ *         required: false
+ *         schema:
+ *           type: string
+ *         description: Exact match for the train powerSource field.
+ *       - in: query
+ *         name: sort
+ *         required: false
+ *         schema:
+ *           type: string
+ *           enum: [id, name, operator, type, maxSpeedKmh, capacity, powerSource]
+ *           default: name
+ *       - in: query
+ *         name: order
+ *         required: false
+ *         schema:
+ *           type: string
+ *           enum: [asc, desc]
+ *           default: asc
  *     responses:
  *       200:
  *         description: A page of trains and pagination metadata

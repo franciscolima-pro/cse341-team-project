@@ -225,6 +225,7 @@ const hookTripScheduleFilters = () => {
 };
 
 const hookTrainsCatalog = () => {
+    const controlsEl = document.getElementById('trains-controls');
     const listEl = document.getElementById('trains-list');
     const templateEl = document.getElementById('train-card-template');
     const loadingEl = document.getElementById('trains-loading');
@@ -233,7 +234,15 @@ const hookTrainsCatalog = () => {
     const previousButton = document.getElementById('trains-previous');
     const nextButton = document.getElementById('trains-next');
     const pageInfoEl = document.getElementById('trains-page-info');
+    const searchInput = document.getElementById('trains-search');
+    const typeFilter = document.getElementById('trains-type');
+    const operatorFilter = document.getElementById('trains-operator');
+    const powerSourceFilter = document.getElementById('trains-power-source');
+    const sortSelect = document.getElementById('trains-sort');
+    const orderSelect = document.getElementById('trains-order');
+    const resetButton = document.getElementById('trains-reset');
     if (
+        !controlsEl ||
         !listEl ||
         !templateEl ||
         !loadingEl ||
@@ -241,7 +250,14 @@ const hookTrainsCatalog = () => {
         !emptyEl ||
         !previousButton ||
         !nextButton ||
-        !pageInfoEl
+        !pageInfoEl ||
+        !searchInput ||
+        !typeFilter ||
+        !operatorFilter ||
+        !powerSourceFilter ||
+        !sortSelect ||
+        !orderSelect ||
+        !resetButton
     ) {
         return;
     }
@@ -250,8 +266,11 @@ const hookTrainsCatalog = () => {
     let currentPage = 1;
     let pagination = null;
     let requestInProgress = false;
+    let currentRequestId = 0;
+    let searchTimeout;
 
     const loadPage = async (page) => {
+        const requestId = ++currentRequestId;
         requestInProgress = true;
         loadingEl.hidden = false;
         loadingEl.textContent = `Loading page ${page}...`;
@@ -262,13 +281,36 @@ const hookTrainsCatalog = () => {
         nextButton.disabled = true;
         pageInfoEl.textContent = `Loading page ${page}...`;
 
+        const params = new URLSearchParams({
+            page: String(page),
+            limit: String(pageSize),
+            sort: sortSelect.value,
+            order: orderSelect.value
+        });
+        const search = searchInput.value.trim();
+        if (search) {
+            params.set('search', search);
+        }
+        [
+            ['type', typeFilter.value],
+            ['operator', operatorFilter.value],
+            ['powerSource', powerSourceFilter.value]
+        ].forEach(([name, value]) => {
+            if (value) {
+                params.set(name, value);
+            }
+        });
+
         try {
-            const response = await fetch(`/api/trains?page=${page}&limit=${pageSize}`);
+            const response = await fetch(`/api/trains?${params.toString()}`);
             if (!response.ok) {
                 throw new Error(`Failed to load trains (${response.status})`);
             }
 
             const payload = await response.json();
+            if (requestId !== currentRequestId) {
+                return;
+            }
             if (!Array.isArray(payload.data) || !payload.pagination) {
                 throw new Error('Invalid trains response');
             }
@@ -298,24 +340,69 @@ const hookTrainsCatalog = () => {
             pagination = payload.pagination;
             emptyEl.hidden = payload.data.length > 0;
         } catch (error) {
+            if (requestId !== currentRequestId) {
+                return;
+            }
             console.error('Error loading trains:', error);
             errorEl.hidden = false;
             errorEl.textContent = 'Unable to load trains right now. Please try again in a moment.';
         } finally {
-            requestInProgress = false;
-            loadingEl.hidden = true;
-            previousButton.disabled = !pagination || !pagination.hasPreviousPage;
-            nextButton.disabled = !pagination || !pagination.hasNextPage;
-            if (!pagination) {
-                pageInfoEl.textContent = 'Unable to load trains.';
-            } else if (pagination.totalPages === 0) {
-                pageInfoEl.textContent = 'No pages';
-            } else {
-                pageInfoEl.textContent = `Page ${pagination.page} of ${pagination.totalPages}`;
+            if (requestId === currentRequestId) {
+                requestInProgress = false;
+                loadingEl.hidden = true;
+                previousButton.disabled = !pagination || !pagination.hasPreviousPage;
+                nextButton.disabled = !pagination || !pagination.hasNextPage;
+                if (!pagination) {
+                    pageInfoEl.textContent = 'Unable to load trains.';
+                } else if (pagination.totalPages === 0) {
+                    pageInfoEl.textContent = 'No pages';
+                } else {
+                    pageInfoEl.textContent = `Page ${pagination.page} of ${pagination.totalPages}`;
+                }
             }
         }
     };
 
+    const resetAndLoad = () => {
+        window.clearTimeout(searchTimeout);
+        currentPage = 1;
+        pagination = null;
+        loadPage(1);
+    };
+
+    controlsEl.addEventListener('submit', (event) => {
+        event.preventDefault();
+        resetAndLoad();
+    });
+    searchInput.addEventListener('input', () => {
+        window.clearTimeout(searchTimeout);
+        currentRequestId += 1;
+        requestInProgress = false;
+        currentPage = 1;
+        pagination = null;
+        loadingEl.hidden = false;
+        loadingEl.textContent = 'Updating search...';
+        errorEl.hidden = true;
+        emptyEl.hidden = true;
+        listEl.replaceChildren();
+        previousButton.disabled = true;
+        nextButton.disabled = true;
+        pageInfoEl.textContent = 'Updating search...';
+        searchTimeout = window.setTimeout(() => loadPage(1), 250);
+    });
+    [
+        typeFilter,
+        operatorFilter,
+        powerSourceFilter,
+        sortSelect,
+        orderSelect
+    ].forEach((select) => {
+        select.addEventListener('change', resetAndLoad);
+    });
+    resetButton.addEventListener('click', () => {
+        controlsEl.reset();
+        resetAndLoad();
+    });
     previousButton.addEventListener('click', () => {
         if (!requestInProgress && currentPage > 1) {
             loadPage(currentPage - 1);
@@ -327,7 +414,7 @@ const hookTrainsCatalog = () => {
         }
     });
 
-    loadPage(currentPage);
+    loadPage(1);
 };
 
 const hookDashboardBookings = async () => {
