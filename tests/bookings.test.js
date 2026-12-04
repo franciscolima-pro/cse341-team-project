@@ -68,6 +68,19 @@ describe('Bookings API pagination', () => {
         expect(response.body.pagination.totalPages).toBe(0);
     });
 
+test('returns bookings newest first by default', async () => {
+    const older = await createBooking(makeBooking('BOOK001'));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    const newer = await createBooking(makeBooking('BOOK002'));
+
+    const response = await request(app).get('/api/bookings');
+
+    expect(response.status).toBe(200);
+    expect(response.body.data[0].id).toBe(newer.id);
+    expect(response.body.data[1].id).toBe(older.id);
+});
+
     test.each([
         'page=0',
         'page=abc',
