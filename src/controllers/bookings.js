@@ -121,6 +121,179 @@ const processBookingRequest = async (req, res) => {
     return res.redirect(`/trips/confirmation/${booking.id}`);
 };
 
+const createBookingController = async (req, res) => {
+    try {
+        const {
+            scheduleId,
+            tripId,
+            ticketClass,
+            selectedDay,
+            passengers
+        } = req.body;
+
+        if (
+            !scheduleId ||
+            !tripId ||
+            !ticketClass ||
+            !selectedDay ||
+            !Array.isArray(passengers) ||
+            passengers.length === 0
+        ) {
+            return res.status(400).json({
+                message: 'All booking fields are required.'
+            });
+        }
+
+        const db = getDb();
+
+        const schedule = await db.collection('schedules').findOne({
+            id: Number(scheduleId)
+        });
+
+        if (!schedule || schedule.tripId !== tripId) {
+            return res.status(400).json({
+                message: 'Invalid schedule or trip.'
+            });
+        }
+
+        if (!schedule.daysOfWeek.includes(selectedDay)) {
+            return res.status(400).json({
+                message: 'Invalid travel day.'
+            });
+        }
+
+        const validTicketClass = await db.collection('ticketClasses').findOne({
+            class: ticketClass
+        });
+
+        if (!validTicketClass) {
+            return res.status(400).json({
+                message: 'Invalid ticket class.'
+            });
+        }
+
+        const savedBooking = await createBooking({
+            id: generateConfirmationCode(),
+            userId: req.user.id,
+            scheduleId: Number(scheduleId),
+            tripId,
+            ticketClass,
+            selectedDay,
+            passengers
+        });
+
+        return res.status(201).json({
+            booking: savedBooking
+        });
+    } catch (error) {
+        console.error('Error creating booking:', error);
+
+        return res.status(500).json({
+            message: 'Error creating booking'
+        });
+    }
+};
+
+const updateBookingController = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const existingBooking = await getBookingById(id);
+
+        if (!existingBooking) {
+            return res.status(404).json({
+                message: 'Booking not found'
+            });
+        }
+
+        const isAdmin = req.user.role === 'admin';
+        const isOwner = String(existingBooking.userId) === req.user.id;
+
+        if (!isAdmin && !isOwner) {
+            return res.status(403).json({
+                message: 'You cannot update this booking'
+            });
+        }
+
+        const allowedFields = ['ticketClass', 'selectedDay', 'passengers'];
+        const updates = {};
+
+        for (const field of Object.keys(req.body)) {
+            if (!allowedFields.includes(field)) {
+                return res.status(400).json({
+                    message: `Cannot update field: ${field}`
+                });
+            }
+
+            updates[field] = req.body[field];
+        }
+
+        if (Object.keys(updates).length === 0) {
+            return res.status(400).json({
+                message: 'No valid fields provided'
+            });
+        }
+
+        if (updates.ticketClass) {
+            const db = getDb();
+            const validClass = await db.collection('ticketClasses').findOne({
+                class: updates.ticketClass
+            });
+
+            if (!validClass) {
+                return res.status(400).json({
+                    message: 'Invalid ticket class'
+                });
+            }
+        }
+
+        const updatedBooking = await updateBooking(id, updates);
+
+        return res.status(200).json({
+            booking: updatedBooking
+        });
+    } catch (error) {
+        console.error('Error updating booking:', error);
+
+        return res.status(500).json({
+            message: 'Error updating booking'
+        });
+    }
+};
+
+const deleteBookingController = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const existingBooking = await getBookingById(id);
+
+        if (!existingBooking) {
+            return res.status(404).json({
+                message: 'Booking not found'
+            });
+        }
+
+        const isAdmin = req.user.role === 'admin';
+        const isOwner = String(existingBooking.userId) === req.user.id;
+
+        if (!isAdmin && !isOwner) {
+            return res.status(403).json({
+                message: 'You cannot delete this booking'
+            });
+        }
+
+        await deleteBooking(id);
+
+        return res.status(200).json({
+            message: 'Booking deleted successfully'
+        });
+    } catch (error) {
+        console.error('Error deleting booking:', error);
+
+        return res.status(500).json({
+            message: 'Error deleting booking'
+        });
+    }
+};
+
 const confirmationPage = async (req, res) => {
     const { confirmationId } = req.params;
     const confirmation = await getBookingById(confirmationId);
@@ -268,8 +441,8 @@ export {
     processBookingRequest,
     confirmationPage,
     getAllBookingsController,
-    bookingsAdminPage,
-    createBookingApi,
-    updateBookingApi,
-    deleteBookingApi
+    createBookingController,
+    updateBookingController,
+    deleteBookingController,
+    bookingsAdminPage
 };

@@ -2,10 +2,8 @@
 import { describe, expect, test } from 'vitest';
 import request from 'supertest';
 import app from '../app.js';
-import {
-    createBooking,
-    getBookingById
-} from '../src/models/bookings.js';
+import { createBooking, getBookingById } from '../src/models/bookings.js';
+import User from '../src/models/schemas/users.js';
 
 const makeBooking = (
     id,
@@ -90,66 +88,45 @@ describe('Booking creation', () => {
     });
 });
 
-describe('Bookings API write operations', () => {
-    test('creates a booking through the API and saves it to the database', async () => {
-        const response = await request(app)
-            .post('/api/bookings')
-            .send(makeBooking('TEMP'));
+const apiBooking = {
+    scheduleId: 1,
+    tripId: 'alpine-panorama',
+    ticketClass: 'standard',
+    selectedDay: 'monday',
+    passengers: [
+        {
+            firstName: 'Alice',
+            lastName: 'Smith',
+            email: 'alice@example.com',
+            phone: '0123456789'
+        }
+    ]
+};
 
-        expect(response.status).toBe(201);
-        expect(response.body.id).toMatch(/^JR[A-Z0-9]+$/);
+const registerAndLogin = async () => {
+    const account = {
+        name: 'Booking Test User',
+        username: 'bookingtest',
+        email: 'bookingtest@example.com',
+        password: 'a-test-password'
+    };
 
-        const savedBooking = await getBookingById(response.body.id);
+    await request(app).post('/register').type('form').send(account);
 
-        expect(savedBooking).toBeTruthy();
-        expect(savedBooking.ticketClass).toBe('Standard');
-        expect(savedBooking.passengers[0].email).toBe('temp@example.com');
-    });
+    const browser = request.agent(app);
 
-    test('updates a booking and saves the changes to the database', async () => {
-        await createBooking(makeBooking('BOOKUPDATE'));
+    await browser
+        .post('/login')
+        .type('form')
+        .send({
+            email: account.email,
+            password: account.password
+        });
 
-        const response = await request(app)
-            .put('/api/bookings/BOOKUPDATE')
-            .send({ ticketClass: 'Business' });
+    const user = await User.findOne({ email: account.email });
 
-        expect(response.status).toBe(200);
-        expect(response.body.ticketClass).toBe('Business');
-
-        const savedBooking = await getBookingById('BOOKUPDATE');
-
-        expect(savedBooking.ticketClass).toBe('Business');
-    });
-
-    test('returns 404 when updating a missing booking', async () => {
-        const response = await request(app)
-            .put('/api/bookings/UNKNOWN')
-            .send({ ticketClass: 'Business' });
-
-        expect(response.status).toBe(404);
-    });
-
-    test('deletes a booking and verifies it is removed from the database', async () => {
-        await createBooking(makeBooking('BOOKDELETE'));
-
-        const response = await request(app)
-            .delete('/api/bookings/BOOKDELETE');
-
-        expect(response.status).toBe(200);
-        expect(response.body.id).toBe('BOOKDELETE');
-
-        const deletedBooking = await getBookingById('BOOKDELETE');
-
-        expect(deletedBooking).toBeNull();
-    });
-
-    test('returns 404 when deleting a missing booking', async () => {
-        const response = await request(app)
-            .delete('/api/bookings/UNKNOWN');
-
-        expect(response.status).toBe(404);
-    });
-});
+    return { browser, user };
+};
 
 describe('Bookings API pagination and filtering', () => {
     test('returns bookings with default pagination values', async () => {
@@ -282,4 +259,147 @@ describe('Bookings API pagination and filtering', () => {
 
         expect(response.status).toBe(400);
     });
+});
+
+describe('Bookings API write operations', () => {
+    test('creates a booking for the logged-in user', async () => {
+        const { browser, user } = await registerAndLogin();
+
+        const response = await browser
+            .post('/api/bookings')
+            .send(apiBooking);
+
+        expect(response.status).toBe(201);
+        expect(response.body.booking).toBeDefined();
+        expect(response.body.booking.tripId).toBe('alpine-panorama');
+        expect(response.body.booking.ticketClass).toBe('standard');
+        expect(String(response.body.booking.userId)).toBe(user._id.toString());
+
+        const savedBooking = await getBookingById(response.body.booking.id);
+
+        expect(savedBooking).not.toBeNull();
+        expect(savedBooking.passengers).toHaveLength(1);
+        expect(savedBooking.passengers[0].firstName).toBe('Alice');
+    });
+
+    test('rejects booking creation when the user is not logged in', async () => {
+    const response = await request(app)
+        .post('/api/bookings')
+        .send(apiBooking);
+
+    expect(response.status).toBe(401);
+    expect(response.body.message).toBe('Authentication required');
+});
+test('allows the booking owner to update their booking', async () => {
+    const { browser } = await registerAndLogin();
+
+    const createResponse = await browser
+        .post('/api/bookings')
+        .send(apiBooking);
+
+    const bookingId = createResponse.body.booking.id;
+
+    const updateResponse = await browser
+        .patch(`/api/bookings/${bookingId}`)
+        .send({ ticketClass: 'premium' });
+
+    expect(updateResponse.status).toBe(200);
+    expect(updateResponse.body.booking.ticketClass).toBe('premium');
+
+    const updatedBooking = await getBookingById(bookingId);
+    expect(updatedBooking.ticketClass).toBe('premium');
+});
+test('prevents another customer from updating the booking', async () => {
+    const { browser: ownerBrowser } = await registerAndLogin();
+
+    const createResponse = await ownerBrowser
+        .post('/api/bookings')
+        .send(apiBooking);
+
+    const bookingId = createResponse.body.booking.id;
+
+    const otherAccount = {
+        name: 'Another User',
+        username: 'anotheruser',
+        email: 'another@example.com',
+        password: 'a-test-password'
+    };
+
+    await request(app).post('/register').type('form').send(otherAccount);
+
+    const otherBrowser = request.agent(app);
+
+    await otherBrowser
+        .post('/login')
+        .type('form')
+        .send({
+            email: otherAccount.email,
+            password: otherAccount.password
+        });
+
+    const response = await otherBrowser
+        .patch(`/api/bookings/${bookingId}`)
+        .send({ ticketClass: 'premium' });
+
+    expect(response.status).toBe(403);
+
+    const unchangedBooking = await getBookingById(bookingId);
+    expect(unchangedBooking.ticketClass).toBe('standard');
+});
+
+test('allows the booking owner to delete their booking', async () => {
+    const { browser } = await registerAndLogin();
+
+    const createResponse = await browser
+        .post('/api/bookings')
+        .send(apiBooking);
+
+    const bookingId = createResponse.body.booking.id;
+
+    const deleteResponse = await browser
+        .delete(`/api/bookings/${bookingId}`);
+
+    expect(deleteResponse.status).toBe(200);
+    expect(deleteResponse.body.message).toBe('Booking deleted successfully');
+
+    const deletedBooking = await getBookingById(bookingId);
+    expect(deletedBooking).toBeNull();
+});
+test('prevents another customer from deleting the booking', async () => {
+    const { browser: ownerBrowser } = await registerAndLogin();
+
+    const createResponse = await ownerBrowser
+        .post('/api/bookings')
+        .send(apiBooking);
+
+    const bookingId = createResponse.body.booking.id;
+
+    const otherAccount = {
+        name: 'Another User',
+        username: 'anotheruser',
+        email: 'another@example.com',
+        password: 'a-test-password'
+    };
+
+    await request(app).post('/register').type('form').send(otherAccount);
+
+    const otherBrowser = request.agent(app);
+
+    await otherBrowser
+        .post('/login')
+        .type('form')
+        .send({
+            email: otherAccount.email,
+            password: otherAccount.password
+        });
+
+    const response = await otherBrowser
+        .delete(`/api/bookings/${bookingId}`);
+
+    expect(response.status).toBe(403);
+
+    const existingBooking = await getBookingById(bookingId);
+    expect(existingBooking).not.toBeNull();
+});
+
 });

@@ -3,10 +3,12 @@ import { Router } from 'express';
 import { getAllTrips, getTripById } from '../controllers/trips.js';
 import {
     getAllBookingsController,
-    createBookingApi,
-    updateBookingApi,
-    deleteBookingApi
+    createBookingController,
+    updateBookingController,
+    deleteBookingController
 } from '../controllers/bookings.js';
+
+import { requireApiLogin } from '../middleware/auth.js';
 import { getAllTrains as getAllTrainsController } from '../controllers/trains.js';
 import schedulesRouter from './schedules.js';
 
@@ -385,9 +387,11 @@ router.get('/trips/:id', getTripById);
 
 
 router.get('/bookings', getAllBookingsController);
-router.post('/bookings', createBookingApi);
-router.put('/bookings/:id', updateBookingApi);
-router.delete('/bookings/:id', deleteBookingApi);
+router.get('/bookings', getAllBookingsController);
+router.post('/bookings', requireApiLogin, createBookingController);
+router.put('/bookings/:id', requireApiLogin, updateBookingController);
+router.patch('/bookings/:id', requireApiLogin, updateBookingController);
+router.delete('/bookings/:id', requireApiLogin, deleteBookingController);
 
 /**
  * @swagger
