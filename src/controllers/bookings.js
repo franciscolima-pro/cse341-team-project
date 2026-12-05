@@ -73,7 +73,6 @@ const confirmationPage = async (req, res) => {
     });
 };
 
-
 const allowedQueryParams = [
     'page',
     'limit',
@@ -195,7 +194,6 @@ const getAllBookingsController = async (req, res) => {
         });
     }
 };
-
 
 const bookingsAdminPage = (req, res) => {
     return res.render('bookings', {

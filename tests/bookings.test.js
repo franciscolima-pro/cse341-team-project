@@ -72,6 +72,19 @@ describe('Bookings API pagination and filtering', () => {
         expect(response.body.pagination.totalPages).toBe(0);
     });
 
+    test('returns bookings newest first by default', async () => {
+        const older = await createBooking(makeBooking('BOOK001'));
+        await new Promise((resolve) => setTimeout(resolve, 20));
+
+        const newer = await createBooking(makeBooking('BOOK002'));
+
+        const response = await request(app).get('/api/bookings');
+
+        expect(response.status).toBe(200);
+        expect(response.body.data[0].id).toBe(newer.id);
+        expect(response.body.data[1].id).toBe(older.id);
+    });
+
     test('filters bookings by ticket class', async () => {
         await createBooking(makeBooking('BOOK001', 'Standard'));
         await createBooking(makeBooking('BOOK002', 'Business'));
@@ -87,15 +100,9 @@ describe('Bookings API pagination and filtering', () => {
     });
 
     test('filters bookings by date range', async () => {
-        await createBooking(
-            makeBooking('BOOK001', 'Standard', '2026-12-01')
-        );
-        await createBooking(
-            makeBooking('BOOK002', 'Standard', '2026-12-10')
-        );
-        await createBooking(
-            makeBooking('BOOK003', 'Standard', '2026-12-20')
-        );
+        await createBooking(makeBooking('BOOK001', 'Standard', '2026-12-01'));
+        await createBooking(makeBooking('BOOK002', 'Standard', '2026-12-10'));
+        await createBooking(makeBooking('BOOK003', 'Standard', '2026-12-20'));
 
         const response = await request(app)
             .get('/api/bookings?startDate=2026-12-05&endDate=2026-12-15');
