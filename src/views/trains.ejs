@@ -8,10 +8,77 @@
 </section>
 
 <section class="trains-catalog">
-    <div class="trains-state" id="trains-loading">Loading trains...</div>
-    <div class="trains-state trains-error" id="trains-error" hidden></div>
+    <form class="trains-controls" id="trains-controls">
+        <div class="trains-controls-grid">
+            <label>
+                Search
+                <input id="trains-search" type="search" maxlength="100" placeholder="Search trains">
+            </label>
+            <label>
+                Type
+                <select id="trains-type">
+                    <option value="">All types</option>
+                    <option value="Limited Express">Limited Express</option>
+                    <option value="Diesel Limited Express">Diesel Limited Express</option>
+                    <option value="Steam Excursion">Steam Excursion</option>
+                </select>
+            </label>
+            <label>
+                Operator
+                <select id="trains-operator">
+                    <option value="">All operators</option>
+                    <option value="JR East">JR East</option>
+                    <option value="JR Hokkaido">JR Hokkaido</option>
+                    <option value="JR West">JR West</option>
+                    <option value="Heritage Partnership">Heritage Partnership</option>
+                </select>
+            </label>
+            <label>
+                Power source
+                <select id="trains-power-source">
+                    <option value="">All power sources</option>
+                    <option value="Electric">Electric</option>
+                    <option value="Diesel">Diesel</option>
+                    <option value="Steam">Steam</option>
+                </select>
+            </label>
+            <label>
+                Sort by
+                <select id="trains-sort">
+                    <option value="name">Name</option>
+                    <option value="id">ID</option>
+                    <option value="operator">Operator</option>
+                    <option value="type">Type</option>
+                    <option value="maxSpeedKmh">Top speed</option>
+                    <option value="capacity">Capacity</option>
+                    <option value="powerSource">Power source</option>
+                </select>
+            </label>
+            <label>
+                Order
+                <select id="trains-order">
+                    <option value="asc">Ascending</option>
+                    <option value="desc">Descending</option>
+                </select>
+            </label>
+        </div>
+        <div class="trains-control-actions">
+            <button type="submit">Search trains</button>
+            <button id="trains-reset" type="button">Clear filters</button>
+        </div>
+    </form>
+
+    <div class="trains-state" id="trains-loading" role="status" aria-live="polite">Loading trains...</div>
+    <div class="trains-state trains-error" id="trains-error" role="alert" hidden></div>
+    <p class="trains-state" id="trains-empty" hidden>No trains are currently available.</p>
 
     <div class="trains-grid" id="trains-list"></div>
+
+    <nav class="trains-pagination" aria-label="Train pages">
+        <button id="trains-previous" type="button" disabled>Previous</button>
+        <span id="trains-page-info" aria-live="polite">Loading page...</span>
+        <button id="trains-next" type="button" disabled>Next</button>
+    </nav>
 
     <template id="train-card-template">
         <article class="train-card">

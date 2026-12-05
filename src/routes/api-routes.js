@@ -2,11 +2,13 @@
 import { Router } from 'express';
 import { getAllTrips, getTripById } from '../controllers/trips.js';
 import { getAllBookingsController } from '../controllers/bookings.js';
-import { trainsApi } from './trains.js';
+import { getAllTrains as getAllTrainsController } from '../controllers/trains.js';
 import schedulesRouter from './schedules.js';
 
 const router = Router();
 
+// 1-Pagination: Document pagination options and metadata for the trips endpoint.
+// 2-Filters: Document text search and exact region/season filter parameters.
 /**
  * @swagger
  * components:
@@ -73,6 +75,74 @@ const router = Router();
  *         createdAt:
  *           type: string
  *           format: date-time
+ *     Train:
+ *       type: object
+ *       properties:
+ *         id:
+ *           type: string
+ *         name:
+ *           type: string
+ *         operator:
+ *           type: string
+ *         imageUrl:
+ *           type: string
+ *         imageAlt:
+ *           type: string
+ *         type:
+ *           type: string
+ *         maxSpeedKmh:
+ *           type: number
+ *         capacity:
+ *           type: number
+ *         powerSource:
+ *           type: string
+ *         bestFor:
+ *           type: string
+ *         description:
+ *           type: string
+ *     TrainListResponse:
+ *       type: object
+ *       properties:
+ *         data:
+ *           type: array
+ *           items:
+ *             $ref: '#/components/schemas/Train'
+ *         query:
+ *           type: object
+ *           properties:
+ *             page:
+ *               type: integer
+ *             limit:
+ *               type: integer
+ *             search:
+ *               type: string
+ *             type:
+ *               type: string
+ *             operator:
+ *               type: string
+ *             powerSource:
+ *               type: string
+ *             sort:
+ *               type: string
+ *               enum: [id, name, operator, type, maxSpeedKmh, capacity, powerSource]
+ *             order:
+ *               type: string
+ *               enum: [asc, desc]
+ *         pagination:
+ *           type: object
+ *           properties:
+ *             page:
+ *               type: integer
+ *             limit:
+ *               type: integer
+ *             totalItems:
+ *               type: integer
+ *             totalPages:
+ *               type: integer
+ *             hasNextPage:
+ *               type: boolean
+ *             hasPreviousPage:
+ *               type: boolean
  *     ApiError:
  *       type: object
  *       properties:
@@ -81,10 +151,53 @@ const router = Router();
  *
  * /api/trips:
  *   get:
- *     summary: Get all trips
+ *     summary: Get a paginated list of trips
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           default: 1
+ *           minimum: 1
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           default: 10
+ *           minimum: 1
+ *           maximum: 50
+ *       - in: query
+ *         name: sort
+ *         schema:
+ *           type: string
+ *           enum: [name, region, bestSeason, distance, createdAt]
+ *           default: name
+ *       - in: query
+ *         name: order
+ *         schema:
+ *           type: string
+ *           enum: [asc, desc]
+ *           default: asc
+ *       - in: query
+ *         name: q
+ *         description: Search trip names and descriptions.
+ *         schema:
+ *           type: string
+ *           minLength: 1
+ *           maxLength: 100
+ *       - in: query
+ *         name: region
+ *         description: Filter by an available trip region.
+ *         schema:
+ *           type: string
+ *       - in: query
+ *         name: season
+ *         description: Filter by an available best season.
+ *         schema:
+ *           type: string
  *     responses:
  *       200:
- *         description: A list of trips
+ *         description: A page of trips and pagination metadata
  *         content:
  *           application/json:
  *             schema:
@@ -94,6 +207,46 @@ const router = Router();
  *                   type: array
  *                   items:
  *                     $ref: '#/components/schemas/Trip'
+ *                 query:
+ *                   type: object
+ *                   properties:
+ *                     q:
+ *                       type: string
+ *                       nullable: true
+ *                     region:
+ *                       type: string
+ *                       nullable: true
+ *                     season:
+ *                       type: string
+ *                       nullable: true
+ *                 filters:
+ *                   type: object
+ *                   properties:
+ *                     regions:
+ *                       type: array
+ *                       items:
+ *                         type: string
+ *                     seasons:
+ *                       type: array
+ *                       items:
+ *                         type: string
+ *                 pagination:
+ *                   type: object
+ *                   properties:
+ *                     page:
+ *                       type: integer
+ *                     limit:
+ *                       type: integer
+ *                     totalItems:
+ *                       type: integer
+ *                     totalPages:
+ *                       type: integer
+ *                     hasNextPage:
+ *                       type: boolean
+ *                     hasPreviousPage:
+ *                       type: boolean
+ *       400:
+ *         description: Invalid pagination, sort, order, search, or filter parameter
  *       500:
  *         description: Failed to fetch trips
  *         content:
@@ -101,6 +254,8 @@ const router = Router();
  *             schema:
  *               $ref: '#/components/schemas/ApiError'
  */
+// 1-Pagination: Connect GET /api/trips to the paginated trips controller.
+// 2-Filters: Route search and exact-filter requests through the same list controller.
 router.get('/trips', getAllTrips);
 
 /**
@@ -226,7 +381,87 @@ router.get('/trips/:id', getTripById);
 
 router.get('/bookings', getAllBookingsController);
 
-router.get('/trains', trainsApi);
+/**
+ * @swagger
+ * /api/trains:
+ *   get:
+ *     summary: Search, filter, sort, and paginate trains
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         required: false
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         required: false
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 50
+ *           default: 10
+ *       - in: query
+ *         name: search
+ *         required: false
+ *         schema:
+ *           type: string
+ *           maxLength: 100
+ *         description: Case-insensitive search across train text fields.
+ *       - in: query
+ *         name: type
+ *         required: false
+ *         schema:
+ *           type: string
+ *         description: Exact match for the train type field.
+ *       - in: query
+ *         name: operator
+ *         required: false
+ *         schema:
+ *           type: string
+ *         description: Exact match for the train operator field.
+ *       - in: query
+ *         name: powerSource
+ *         required: false
+ *         schema:
+ *           type: string
+ *         description: Exact match for the train powerSource field.
+ *       - in: query
+ *         name: sort
+ *         required: false
+ *         schema:
+ *           type: string
+ *           enum: [id, name, operator, type, maxSpeedKmh, capacity, powerSource]
+ *           default: name
+ *       - in: query
+ *         name: order
+ *         required: false
+ *         schema:
+ *           type: string
+ *           enum: [asc, desc]
+ *           default: asc
+ *     responses:
+ *       200:
+ *         description: A page of trains and pagination metadata
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/TrainListResponse'
+ *       400:
+ *         description: Invalid page or limit query parameter
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ApiError'
+ *       500:
+ *         description: Failed to fetch trains
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ApiError'
+ */
+router.get('/trains', getAllTrainsController);
 
 router.use('/trips', schedulesRouter);
 

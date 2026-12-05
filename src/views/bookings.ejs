@@ -178,12 +178,13 @@
         }
     });
 
-    document.getElementById('next-page').addEventListener('click', () => {
-        currentPage++;
-        loadBookings();
-    });
 
-    loadBookings();
+       document.getElementById('next-page').addEventListener('click', () => {
+        if (!document.getElementById('next-page').disabled) {
+            currentPage++;
+            loadBookings();
+        }
+    });
 </script>
 
 <%- include('partials/footer') %>
