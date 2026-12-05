@@ -135,6 +135,25 @@ describe('Bookings API pagination and filtering', () => {
         expect(response.body.pagination.totalPages).toBe(2);
     });
 
+    test('returns a booking by confirmation ID', async () => {
+        const booking = await createBooking(makeBooking('BOOK001'));
+
+        const response = await request(app)
+            .get(`/api/bookings/${booking.id}`);
+
+        expect(response.status).toBe(200);
+        expect(response.body.id).toBe('BOOK001');
+        expect(response.body.ticketClass).toBe('Standard');
+    });
+
+    test('returns 404 when a booking does not exist', async () => {
+        const response = await request(app)
+            .get('/api/bookings/UNKNOWN');
+
+        expect(response.status).toBe(404);
+        expect(response.body.error).toBe('Booking not found');
+    });
+
     test.each([
         'page=0',
         'page=abc',

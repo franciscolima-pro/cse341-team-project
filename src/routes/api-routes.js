@@ -1,7 +1,10 @@
 
 import { Router } from 'express';
 import { getAllTrips, getTripById } from '../controllers/trips.js';
-import { getAllBookingsController } from '../controllers/bookings.js';
+import {
+    getAllBookingsController,
+    getBookingByIdController
+} from '../controllers/bookings.js';
 import { getAllTrains as getAllTrainsController } from '../controllers/trains.js';
 import schedulesRouter from './schedules.js';
 
@@ -380,6 +383,8 @@ router.get('/trips/:id', getTripById);
 
 
 router.get('/bookings', getAllBookingsController);
+
+router.get('/bookings/:id', getBookingByIdController);
 
 /**
  * @swagger

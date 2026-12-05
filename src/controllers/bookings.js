@@ -195,6 +195,21 @@ const getAllBookingsController = async (req, res) => {
     }
 };
 
+const getBookingByIdController = async (req, res) => {
+    try {
+        const booking = await getBookingById(req.params.id);
+
+        if (!booking) {
+            return res.status(404).json({ error: 'Booking not found' });
+        }
+
+        return res.status(200).json(booking);
+    } catch (error) {
+        console.error('Error retrieving booking:', error);
+        return res.status(500).json({ error: 'Error retrieving booking' });
+    }
+};
+
 const bookingsAdminPage = (req, res) => {
     return res.render('bookings', {
         title: 'Manage Bookings'
@@ -206,5 +221,6 @@ export {
     processBookingRequest,
     confirmationPage,
     getAllBookingsController,
-    bookingsAdminPage
+    bookingsAdminPage,
+    getBookingByIdController
 };
