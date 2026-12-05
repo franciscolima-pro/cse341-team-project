@@ -5,8 +5,70 @@ import { generateConfirmationCode } from '../includes/helpers.js';
 import {
     createBooking,
     getBookingById,
-    getAllBookings
+    getAllBookings,
+    updateBooking,
+    deleteBooking
 } from '../models/bookings.js';
+
+const createBookingApi = async (req, res) => {
+    try {
+        const bookingData = {
+            ...req.body,
+            id: generateConfirmationCode()
+        };
+
+        const savedBooking = await createBooking(bookingData);
+
+        return res.status(201).json(savedBooking);
+    } catch (error) {
+        return res.status(400).json({
+            error: 'Unable to create booking',
+            details: error.message
+        });
+    }
+};
+
+const updateBookingApi = async (req, res) => {
+    try {
+        const bookingData = { ...req.body };
+        delete bookingData.id;
+
+        const updatedBooking = await updateBooking(
+            req.params.id,
+            bookingData
+        );
+
+        if (!updatedBooking) {
+            return res.status(404).json({ error: 'Booking not found' });
+        }
+
+        return res.status(200).json(updatedBooking);
+    } catch (error) {
+        return res.status(400).json({
+            error: 'Unable to update booking',
+            details: error.message
+        });
+    }
+};
+
+const deleteBookingApi = async (req, res) => {
+    try {
+        const deletedBooking = await deleteBooking(req.params.id);
+
+        if (!deletedBooking) {
+            return res.status(404).json({ error: 'Booking not found' });
+        }
+
+        return res.status(200).json({
+            message: 'Booking deleted successfully',
+            id: deletedBooking.id
+        });
+    } catch (error) {
+        return res.status(500).json({
+            error: 'Unable to delete booking'
+        });
+    }
+};
 
 const bookingPage = async (req, res) => {
     const { scheduleId } = req.params;
@@ -206,5 +268,8 @@ export {
     processBookingRequest,
     confirmationPage,
     getAllBookingsController,
-    bookingsAdminPage
+    bookingsAdminPage,
+    createBookingApi,
+    updateBookingApi,
+    deleteBookingApi
 };

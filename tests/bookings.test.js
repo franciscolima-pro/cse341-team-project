@@ -2,7 +2,10 @@
 import { describe, expect, test } from 'vitest';
 import request from 'supertest';
 import app from '../app.js';
-import { createBooking } from '../src/models/bookings.js';
+import {
+    createBooking,
+    getBookingById
+} from '../src/models/bookings.js';
 
 const makeBooking = (
     id,
@@ -22,6 +25,130 @@ const makeBooking = (
             phone: '0123456789'
         }
     ]
+});
+
+describe('Booking creation', () => {
+    test('creates a booking and redirects to its confirmation page', async () => {
+        const response = await request(app)
+            .post('/trips/book')
+            .type('form')
+            .send({
+                scheduleId: '1',
+                tripId: 'alpine-panorama',
+                ticketClass: 'standard',
+                selectedDay: 'monday',
+                passengers: {
+                    0: {
+                        firstName: 'Alice',
+                        lastName: 'Smith',
+                        email: 'alice@example.com',
+                        phone: '0123456789'
+                    }
+                }
+            });
+
+        expect(response.status).toBe(302);
+        expect(response.headers.location).toMatch(
+            /^\/trips\/confirmation\/JR[A-Z0-9]+$/
+        );
+
+        const confirmationId = response.headers.location.split('/').pop();
+        const savedBooking = await getBookingById(confirmationId);
+
+        expect(savedBooking).toBeTruthy();
+        expect(savedBooking.scheduleId).toBe(1);
+        expect(savedBooking.tripId).toBe('alpine-panorama');
+        expect(savedBooking.ticketClass).toBe('standard');
+        expect(savedBooking.selectedDay).toBe('monday');
+        expect(savedBooking.passengers).toHaveLength(1);
+        expect(savedBooking.passengers[0].email).toBe('alice@example.com');
+    });
+
+    test('displays the saved booking confirmation', async () => {
+        const booking = await createBooking({
+            id: 'JRTEST123',
+            scheduleId: 1,
+            tripId: 'alpine-panorama',
+            ticketClass: 'standard',
+            selectedDay: 'monday',
+            passengers: [
+                {
+                    firstName: 'Alice',
+                    lastName: 'Smith',
+                    email: 'alice@example.com',
+                    phone: '0123456789'
+                }
+            ]
+        });
+
+        const response = await request(app)
+            .get(`/trips/confirmation/${booking.id}`);
+
+        expect(response.status).toBe(200);
+        expect(response.text).toContain('Alice');
+        expect(response.text).toContain('JRTEST123');
+    });
+});
+
+describe('Bookings API write operations', () => {
+    test('creates a booking through the API and saves it to the database', async () => {
+        const response = await request(app)
+            .post('/api/bookings')
+            .send(makeBooking('TEMP'));
+
+        expect(response.status).toBe(201);
+        expect(response.body.id).toMatch(/^JR[A-Z0-9]+$/);
+
+        const savedBooking = await getBookingById(response.body.id);
+
+        expect(savedBooking).toBeTruthy();
+        expect(savedBooking.ticketClass).toBe('Standard');
+        expect(savedBooking.passengers[0].email).toBe('temp@example.com');
+    });
+
+    test('updates a booking and saves the changes to the database', async () => {
+        await createBooking(makeBooking('BOOKUPDATE'));
+
+        const response = await request(app)
+            .put('/api/bookings/BOOKUPDATE')
+            .send({ ticketClass: 'Business' });
+
+        expect(response.status).toBe(200);
+        expect(response.body.ticketClass).toBe('Business');
+
+        const savedBooking = await getBookingById('BOOKUPDATE');
+
+        expect(savedBooking.ticketClass).toBe('Business');
+    });
+
+    test('returns 404 when updating a missing booking', async () => {
+        const response = await request(app)
+            .put('/api/bookings/UNKNOWN')
+            .send({ ticketClass: 'Business' });
+
+        expect(response.status).toBe(404);
+    });
+
+    test('deletes a booking and verifies it is removed from the database', async () => {
+        await createBooking(makeBooking('BOOKDELETE'));
+
+        const response = await request(app)
+            .delete('/api/bookings/BOOKDELETE');
+
+        expect(response.status).toBe(200);
+        expect(response.body.id).toBe('BOOKDELETE');
+
+        const deletedBooking = await getBookingById('BOOKDELETE');
+
+        expect(deletedBooking).toBeNull();
+    });
+
+    test('returns 404 when deleting a missing booking', async () => {
+        const response = await request(app)
+            .delete('/api/bookings/UNKNOWN');
+
+        expect(response.status).toBe(404);
+    });
 });
 
 describe('Bookings API pagination and filtering', () => {
