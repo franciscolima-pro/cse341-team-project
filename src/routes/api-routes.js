@@ -4,6 +4,7 @@ import { getAllTrips, getTripById } from '../controllers/trips.js';
 import { getAllBookingsController } from '../controllers/bookings.js';
 import { getAllTrains as getAllTrainsController } from '../controllers/trains.js';
 import schedulesRouter from './schedules.js';
+import usersRouter from './users.js';
 
 const router = Router();
 
@@ -462,6 +463,8 @@ router.get('/bookings', getAllBookingsController);
  *               $ref: '#/components/schemas/ApiError'
  */
 router.get('/trains', getAllTrainsController);
+
+router.use('/users', usersRouter);
 
 router.use('/trips', schedulesRouter);
 
