@@ -36,6 +36,7 @@ const initializeDatabase = async (db) => {
 
   // 2-Filters: Ensure MongoDB can search trip names and descriptions after database initialization.
   await db.collection('trips').createIndex({ name: 'text', description: 'text' });
+  await db.collection('trips').createIndex({ id: 1 }, { unique: true });
 
   const existingCollections = await db.listCollections({}, { nameOnly: true }).toArray();
   const collectionNames = existingCollections.map((collection) => collection.name);

@@ -1,8 +1,15 @@
 
 import { Router } from 'express';
-import { getAllTrips, getTripById } from '../controllers/trips.js';
+import {
+    createTrip,
+    deleteTrip,
+    getAllTrips,
+    getTripById,
+    updateTrip
+} from '../controllers/trips.js';
 import { getAllBookingsController } from '../controllers/bookings.js';
 import { getAllTrains as getAllTrainsController } from '../controllers/trains.js';
+import { requireApiRole } from '../middleware/auth.js';
 import schedulesRouter from './schedules.js';
 
 const router = Router();
@@ -150,6 +157,31 @@ const router = Router();
  *           type: string
  *
  * /api/trips:
+ *   post:
+ *     summary: Create a trip (admin only)
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/Trip'
+ *     responses:
+ *       201:
+ *         description: Trip created
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Trip'
+ *       400:
+ *         description: Invalid trip data
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Admin role required
+ *       409:
+ *         description: A trip with this ID already exists
+ *       500:
+ *         description: Failed to create trip
  *   get:
  *     summary: Get a paginated list of trips
  *     parameters:
@@ -257,10 +289,67 @@ const router = Router();
 // 1-Pagination: Connect GET /api/trips to the paginated trips controller.
 // 2-Filters: Route search and exact-filter requests through the same list controller.
 router.get('/trips', getAllTrips);
+router.post('/trips', requireApiRole('admin'), createTrip);
 
 /**
  * @swagger
  * /api/trips/{id}:
+ *   put:
+ *     summary: Update a trip (admin only)
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/Trip'
+ *     responses:
+ *       200:
+ *         description: Trip updated
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Trip'
+ *       400:
+ *         description: Invalid trip data
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Admin role required
+ *       404:
+ *         description: Trip not found
+ *       409:
+ *         description: A trip with this ID already exists
+ *       500:
+ *         description: Failed to update trip
+ *   delete:
+ *     summary: Delete a trip (admin only)
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Trip deleted
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Trip'
+ *       401:
+ *         description: Authentication required
+ *       403:
+ *         description: Admin role required
+ *       404:
+ *         description: Trip not found
+ *       500:
+ *         description: Failed to delete trip
  *   get:
  *     summary: Get a trip by ID
  *     parameters:
@@ -290,6 +379,8 @@ router.get('/trips', getAllTrips);
  *               $ref: '#/components/schemas/ApiError'
  */
 router.get('/trips/:id', getTripById);
+router.put('/trips/:id', requireApiRole('admin'), updateTrip);
+router.delete('/trips/:id', requireApiRole('admin'), deleteTrip);
 
 
 /**
