@@ -49,3 +49,15 @@ export async function getAllBookings({
 export async function getBookingById(id) {
     return booking.findOne({ id }).lean();
 }
+
+export async function updateBooking(id, bookingData) {
+    return booking.findOneAndUpdate(
+        { id },
+        { $set: bookingData },
+        { returnDocument: 'after', runValidators: true }
+    ).lean();
+}
+
+export async function deleteBooking(id) {
+    return booking.findOneAndDelete({ id }).lean();
+}
