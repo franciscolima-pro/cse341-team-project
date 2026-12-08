@@ -84,6 +84,20 @@ describe('Bookings API pagination and filtering', () => {
         expect(response.body.data[1].id).toBe(older.id);
     });
 
+    test('returns empty results when no bookings match the filters', async () => {
+    await createBooking(makeBooking('BOOK001', 'Standard'));
+    await createBooking(makeBooking('BOOK002', 'Business'));
+
+    const response = await request(app)
+        .get('/api/bookings?ticketClass=Premium');
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toEqual([]);
+    expect(response.body.query.ticketClass).toBe('Premium');
+    expect(response.body.pagination.total).toBe(0);
+    expect(response.body.pagination.totalPages).toBe(0);
+});
+
     test('filters bookings by ticket class', async () => {
         await createBooking(makeBooking('BOOK001', 'Standard'));
         await createBooking(makeBooking('BOOK002', 'Business'));
