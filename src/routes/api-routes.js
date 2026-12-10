@@ -11,6 +11,7 @@ import {
 import { requireApiLogin } from '../middleware/auth.js';
 import { getAllTrains as getAllTrainsController } from '../controllers/trains.js';
 import schedulesRouter from './schedules.js';
+import usersRouter from './users.js';
 
 const router = Router();
 
@@ -474,6 +475,8 @@ router.delete('/bookings/:id', requireApiLogin, deleteBookingController);
  *               $ref: '#/components/schemas/ApiError'
  */
 router.get('/trains', getAllTrainsController);
+
+router.use('/users', usersRouter);
 
 router.use('/trips', schedulesRouter);
 
