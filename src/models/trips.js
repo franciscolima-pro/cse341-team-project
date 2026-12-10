@@ -4,6 +4,21 @@ export async function getTripById(id) {
     return Trip.findOne({ id }).lean();
 }
 
+export async function createTrip(tripData) {
+    return Trip.create(tripData);
+}
+
+export async function updateTrip(id, tripData) {
+    return Trip.findOneAndUpdate({ id }, tripData, {
+        returnDocument: 'after',
+        runValidators: true
+    }).lean();
+}
+
+export async function deleteTrip(id) {
+    return Trip.findOneAndDelete({ id }).lean();
+}
+
 // 1-Pagination: Retrieve a sorted page and count records matching the active query.
 // 2-Filters: Accept only the validated search and filter conditions provided by the controller.
 export async function getPaginatedTrips({

@@ -2,11 +2,48 @@ import { getDb } from '../db/connect.js';
 import {
     getTripById as findTripById,
     getPaginatedTrips,
-    getTripFilterOptions
+    getTripFilterOptions,
+    createTrip as insertTrip,
+    updateTrip as modifyTrip,
+    deleteTrip as removeTrip
 } from '../models/trips.js';
 
 // 1-Pagination: Limit sorting to fields supported by the trips API.
 const allowedTripSortFields = ['name', 'region', 'bestSeason', 'distance', 'createdAt'];
+const tripFields = new Set([
+    'id',
+    'name',
+    'description',
+    'region',
+    'startStation',
+    'endStation',
+    'duration',
+    'distance',
+    'highlights',
+    'bestSeason',
+    'operatingMonths',
+    'imageUrl'
+]);
+
+const isRequestObject = (body) =>
+    body !== null && typeof body === 'object' && !Array.isArray(body);
+
+const hasOnlyTripFields = (body) =>
+    Object.keys(body).every((field) => tripFields.has(field));
+
+const sendTripWriteError = (res, error, action) => {
+    console.error(`Error ${action} trip:`, error);
+
+    const status = ['ValidationError', 'CastError', 'StrictModeError'].includes(error.name)
+        ? 400
+        : error.code === 11000
+            ? 409
+            : 500;
+
+    return res.status(status).json({
+        error: error.message || `Failed to ${action} trip`
+    });
+};
 
 // 1-Pagination: Parse positive whole-number query values and fall back when omitted.
 const parsePositiveInteger = (value, defaultValue) => {
@@ -31,6 +68,57 @@ export async function getTripById(req, res) {
     } catch (error) {
         console.error('Error fetching trip:', error);
         return res.status(500).json({ error: 'Failed to fetch trip' });
+    }
+}
+
+export async function createTrip(req, res) {
+    if (!isRequestObject(req.body)) {
+        return res.status(400).json({ error: 'Request body must be a JSON object' });
+    }
+    if (!hasOnlyTripFields(req.body)) {
+        return res.status(400).json({ error: 'Request contains unsupported trip fields' });
+    }
+
+    try {
+        const trip = await insertTrip(req.body);
+        return res.status(201).json(trip);
+    } catch (error) {
+        return sendTripWriteError(res, error, 'create');
+    }
+}
+
+export async function updateTrip(req, res) {
+    if (!isRequestObject(req.body) || Object.keys(req.body).length === 0) {
+        return res.status(400).json({
+            error: 'Request body must be a non-empty JSON object'
+        });
+    }
+    if (!hasOnlyTripFields(req.body)) {
+        return res.status(400).json({ error: 'Request contains unsupported trip fields' });
+    }
+
+    try {
+        const trip = await modifyTrip(req.params.id, req.body);
+        if (!trip) {
+            return res.status(404).json({ error: 'Trip not found' });
+        }
+
+        return res.status(200).json(trip);
+    } catch (error) {
+        return sendTripWriteError(res, error, 'update');
+    }
+}
+
+export async function deleteTrip(req, res) {
+    try {
+        const trip = await removeTrip(req.params.id);
+        if (!trip) {
+            return res.status(404).json({ error: 'Trip not found' });
+        }
+
+        return res.status(200).json(trip);
+    } catch (error) {
+        return sendTripWriteError(res, error, 'delete');
     }
 }
 
