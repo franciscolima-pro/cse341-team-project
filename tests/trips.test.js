@@ -1,8 +1,39 @@
 import { describe, expect, test } from 'vitest';
 import request from 'supertest';
 import app from '../app.js';
+import seededTrips from '../src/db/seeds/trips.json' with { type: 'json' };
+
+const validTripIds = [
+    'alpine-panorama',
+    'sakura-valley',
+    'winter-wetlands'
+];
+
+const seededTripFields = (trip) => ({
+    id: trip.id,
+    name: trip.name,
+    region: trip.region,
+    startStation: trip.startStation,
+    endStation: trip.endStation,
+    duration: trip.duration,
+    distance: trip.distance,
+    bestSeason: trip.bestSeason,
+    operatingMonths: trip.operatingMonths
+});
 
 describe('GET /api/trips', () => {
+    test('contains all seeded trips with the required read fields', async () => {
+        const response = await request(app).get('/api/trips');
+
+        expect(response.status).toBe(200);
+        expect(response.body.trips).toHaveLength(6);
+        expect(response.body.trips).toEqual(
+            expect.arrayContaining(
+                seededTrips.map((trip) => expect.objectContaining(seededTripFields(trip)))
+            )
+        );
+    });
+
     // 1-Pagination: Verify default page settings and response metadata.
     test('returns a page of trips and pagination metadata as JSON', async () => {
         const response = await request(app).get('/api/trips');
@@ -164,15 +195,28 @@ describe('GET /api/trips', () => {
             .toEqual(expect.arrayContaining(['q', 'region', 'season']));
     });
 
-    test('returns a trip by ID', async () => {
-        const response = await request(app).get('/api/trips/alpine-panorama');
+    test.each(validTripIds)(
+        'returns %s by ID with all required read fields',
+        async (tripId) => {
+            const trip = seededTrips.find((seededTrip) => seededTrip.id === tripId);
+            const response = await request(app).get(`/api/trips/${tripId}`);
 
-        expect(response.status).toBe(200);
-        expect(response.body).toMatchObject({
-            id: 'alpine-panorama',
-            name: 'Alpine Panorama Express'
-        });
-    });
+            expect(response.status).toBe(200);
+            expect(response.body).toMatchObject({
+                id: trip.id,
+                name: trip.name,
+                description: trip.description,
+                region: trip.region,
+                startStation: trip.startStation,
+                endStation: trip.endStation,
+                duration: trip.duration,
+                distance: trip.distance,
+                highlights: trip.highlights,
+                bestSeason: trip.bestSeason,
+                operatingMonths: trip.operatingMonths
+            });
+        }
+    );
 
     test('returns 404 when a trip does not exist', async () => {
         const response = await request(app).get('/api/trips/not-a-trip');

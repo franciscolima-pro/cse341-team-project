@@ -7,10 +7,16 @@ import {
     getTripById,
     updateTrip
 } from '../controllers/trips.js';
-import { getAllBookingsController } from '../controllers/bookings.js';
+import {
+    getAllBookingsController,
+    createBookingController,
+    updateBookingController,
+    deleteBookingController
+} from '../controllers/bookings.js';
 import { getAllTrains as getAllTrainsController } from '../controllers/trains.js';
-import { requireApiRole } from '../middleware/auth.js';
+import { requireApiLogin, requireApiRole } from '../middleware/auth.js';
 import schedulesRouter from './schedules.js';
+import usersRouter from './users.js';
 
 const router = Router();
 
@@ -471,6 +477,10 @@ router.delete('/trips/:id', requireApiRole('admin'), deleteTrip);
 
 
 router.get('/bookings', getAllBookingsController);
+router.post('/bookings', requireApiLogin, createBookingController);
+router.put('/bookings/:id', requireApiLogin, updateBookingController);
+router.patch('/bookings/:id', requireApiLogin, updateBookingController);
+router.delete('/bookings/:id', requireApiLogin, deleteBookingController);
 
 /**
  * @swagger
@@ -553,6 +563,8 @@ router.get('/bookings', getAllBookingsController);
  *               $ref: '#/components/schemas/ApiError'
  */
 router.get('/trains', getAllTrainsController);
+
+router.use('/users', usersRouter);
 
 router.use('/trips', schedulesRouter);
 
