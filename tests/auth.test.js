@@ -12,6 +12,7 @@ const account = {
 };
 
 describe('Authentication', () => {
+    // 2 - Write tests: verify registration saves a user with a hashed password.
     test('registers a user with a hashed password and customer role', async () => {
         const response = await request(app)
             .post('/register')
